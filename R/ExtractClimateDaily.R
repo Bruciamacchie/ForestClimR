@@ -28,10 +28,10 @@ extractClimateDaily <- function(shp, début, fin) {
                           output = "df")
 
   tab <- ex |>
-    mutate(Num = dispositifs$Num[i]) |>
     mutate(Année = str_sub(date, start = 1, end = 4)) |>
     mutate(Mois = str_sub(date, start = 6, end = 7)) |>
-    group_by(Num, Année, Mois) |>
+    mutate(Jour = str_sub(date, start = 9, end = 10)) |>
+    group_by(Année, Mois, Jour) |>
     summarise(Pluie = mean(Prcp),
               Tmax = mean(Tmax),
               Tmin = mean(Tmin))

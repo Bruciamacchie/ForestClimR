@@ -23,9 +23,9 @@
 #' @export
 
 
-GraphOmbro <- function(temp, precip) {
+GraphOmbro <- function(temp, precip, period) {
   Mois = c("Jan.","Fev.","Mar.","Avr.","Mai.","Juin","Jui.","Aou.","Sep.","Oct.","Nov.","Dec.")
-  tab <- data.frame(Mois, precip, temp)
+  tab <- data.frame(Mois, precip, temp, period)
   tab$Mois <- factor(tab$Mois, levels=Mois)
 
   p <- ggplot(tab, aes(x = Mois)) +
@@ -38,6 +38,8 @@ GraphOmbro <- function(temp, precip) {
     theme(axis.text.y = element_text(color = "blue")) +
     theme(axis.title.y = element_text(color = "blue")) +
     theme(axis.text.y.right = element_text(color = "red")) +
-    theme(axis.title.y.right = element_text(color = "red"))
+    theme(axis.title.y.right = element_text(color = "red")) +
+    facet_wrap(~period, ncol=2)
+
   return(p)
 }

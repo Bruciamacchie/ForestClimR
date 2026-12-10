@@ -31,7 +31,7 @@ extractClimateMonthly <- function(shp, début, fin) {
   tab <- ex |>
     mutate(Année = str_sub(date, start = 1, end = 4)) |>
     mutate(Mois = str_sub(date, start = 6, end = 7)) |>
-    group_by(Num, Année, Mois) |>
+    group_by(Année, Mois) |>
     summarise(Pluie = mean(Prcp),
               Tmax = mean(Tmax),
               Tmin = mean(Tmin))

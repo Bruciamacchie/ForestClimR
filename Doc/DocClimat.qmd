@@ -1,0 +1,519 @@
+---
+title: "Description climatique d'un territoire"
+subtitle: " Application au réseau AFI"
+author: "Bruciamacchie Max"
+date: 2026/9/13
+# format: html
+# self-contained: true
+format:
+  pdf:
+    documentclass: book
+    toc: true
+    toc-title: "Table des matières"
+    number-sections: true
+    fig-title-prefix: " "
+    tbl-title-prefix: " "
+    tbl-prefix: "Tableau"
+    colorlinks: false
+    fig-pos: 'H'
+    margin-left: 2cm
+    margin-right: 2cm
+    margin-top: 2.5cm
+    margin-bottom: 2.5cm
+crossref: 
+  lot-title: "Liste des tableaux"
+  lof-title: "Liste des figures"
+  
+
+lang: fr
+  
+editor: visual
+execute:
+  echo: false
+  message: false
+  warning: false
+  scipen: 999
+bibliography: /Users/maxm5/pCloudSync/LivreAmenagt/AménagementLatex/BiblioAmenagt.bib
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(class.source = "tiny")
+```
+
+```{r librairies, include=F}
+librarian::shelf(tidyverse, terra, tidyterra, sf, patchwork,ggrepel,ForestClimR)
+```
+
+## Les différents climats
+
+Le réseau AFI s'étend du sud de l'Italie au nord de l'Allemagne. A cette échelle, les conditions de croissance sont en priorité définies par les variables climatiques. Le climat peut être mesuré à trois échelles : macro, méso et micro-climat.
+
+### Typologie des macro-climats à l'échelle de l'Europe
+
+Pour la France plusieurs typologies existent. Le découpage de notre territoire en GRECO (Grandes Régions écologiques) en est une. Les anciennes régions naturelles de l'IFN sont une autre solution. Plus détaillées car au nombre de 309, elles ont été remplacées par 86 sylvoécorégions.
+
+L'approche proposée par Joly et al (2010) et accessible à l'adresse (<https://journals.openedition.org/cybergeo/23155>) découpe la France en 8 climats (voir figure \ref{TypoClimat}). Elle repose sur 6 variables de température et 8 variables de précipitation associées par le biais d'une analyse factorielle des correspondances (AFC) suivie par une classification ascendante hiérarchique (CAH).
+
+Elle est intéressante mais pour les besoins de l'AFI, il est préférable d'avoir également une typologie internationale. Parmi les nombreuses classifications existantes, celle de Köppen-Geiger souvent retenue distingue 30 types de climat à l'échelle mondiale. Elle a aussi été retenue pour étudier l'évolution du climat en France par @Dubreuil:2022 ou par @Eveno:2016.
+
+La classification de Köppen contient 5 grandes familles de climats désignés par des lettres majuscules : A = climats chauds, B = climats arides et semi-arides, C = climats tempérés sans hiver froid, D= climats tempérés à hiver froid (au moins un mois dont la température moyenne est inférieure à -3°C) et E = climats froids. Les types A et E ne s’appliquent pas à la France métropolitaine.
+
+La typologie de Köppen est complétée par des lettres minuscules qui viennent préciser la répartition des précipitations : w = saison sèche l’hiver, s = saison sèche estivale (mois d'été avec des précipitations inférieures à 2 fois la température moyenne) et f = pas de saison sèche. Une dernière lettre permet de caractériser l'intensité du froid hivernal (pour les climats D) et la chaleur estivale, un mois d'été étant considéré comme chaud lorsque sa moyenne dépasse 22°C. Par exemple, le type Csa correspond à un climat tempéré sans hiver froid (C), à saison sèche estivale (s) et été chaud (a), ce que l’on peut résumer comme un type méditerranéen [@Dubreuil:2022].
+
+\newpage
+
+La correspondance avec les dénominations habituelles sont les suivantes :\
+- Climat océanique (Köppen Cfb, Cfc).\
+- Climat océanique dégradé, ou semi-continental (Cfb de transition).\
+- Climat continental (Dfb, Dfa).\
+- Climat boréal ou subarctique (Dfc).\
+- Climat méditerranéen (Csa). Il possède des variantes avec des étés plus frais (Csb) ou semi-aride (BSk/BSh).\
+- Climat de montagne (H)
+
+\begin{figure}[h]
+   \includegraphics[width=16cm]{Images/TypoClimat.pdf}
+   \caption{Découpage du territoire métropolitain en 8 climats. Les limites des GRECO sont matérialisées en blanc.}
+   \label{TypoClimat}
+\end{figure}
+
+### Cas particulier du climat méditerranéen
+
+Il concerne déjà une partie importante de notre territoire métropolitain, et avec les changements climatiques en cours, la surface concernée va encore augmenter.
+
+Pour Emberger la végétation doit servir d’indicateur au climat. C'est pourquoi il retient comme paramètres le manque d’eau et le froid. Ils vont générer plusieurs d'indicateurs : quotient pluviothermique, climagramme, étage bioclimatique, variante thermique, indice de sécheresse estivale. Ils permettent de mesurer finement un gradient d’aridité et de froid à l’intérieur du domaine méditerranéen.
+
+Le domaine méditerranéen d’Emberger correspond à peu près aux climats Cs de Köppen. Il s’étend aussi à une partie des climats secs BS et BW quand leurs pluies tombent l’hiver. Deux stations classées Csa par Köppen peuvent être l’une semi-aride à hiver doux, l’autre subhumide à hiver frais pour Emberger. Köppen se contente de moyennes mensuelles. Emberger tient compte des extrêmes, qui pèsent plus directement sur la physiologie des plantes : stress hydrique estival et gel.
+
+Le quotient pluviothermique Q2 rapporte les pluies à l’amplitude thermique. Il renseigne sur l'évaporation et la continentalité. Plus Q2 est élevé, plus le climat est humide.
+
+La figure [-@fig-Emberger2018] fournit le climat selon Emberger de tous les dispositifs pour l'année 2018 qui a été une année particulièrement chaude. Elle montre la variabilité des climats au sein du réseau AFI, certains dispositifs, selon l'année pouvant être semi-aride, voire aride. Dans leur majorité les dispositifs AFI n'appartiennent pas au contexte méditerranéen.
+
+```{r}
+#| label: fig-Emberger2018
+#| fig-cap: "Classification Emberger de tous les dispositifs AFI pour l'année 2018."
+#| fig-height: 5.5
+
+load('/Users/maxm5/pCloud Drive/Base AFI/Meteo/MeteoMois.Rdata')
+
+seuils_Q2 = c(10, 45, 70, 110, 150)
+seuils_m = c(-3, 0, 3, 7)
+bornes <- c(0, seuils_Q2, max(seuils_Q2) + 50)
+etages <- data.frame(
+    y     = (head(bornes, -1) + tail(bornes, -1)) / 2,
+    label = c("Saharien", "Aride", "Semi-aride", "Subhumide",
+              "Humide", "Perhumide")
+  )
+
+tab <- MeteoMois |> 
+  mutate(Année = as.integer(Année)) |> 
+  filter(Année == 2018) |> 
+  rename(station = Num,
+         P = Pluie,
+         mois = Mois)
+
+res <- emberger_multi(tab)
+xlim <- range(c(res$m_degC, seuils_m)) + c(-2, 1)
+
+ggplot(res, aes(x = m_degC, y = Q2_Emberger)) +
+  geom_point(size = 2, colour = "#1f5fa8") +
+  geom_text_repel(aes(label = station), size = 4) +
+  geom_hline(yintercept = seuils_Q2, linetype = "dashed", colour = "grey50") +
+  geom_vline(xintercept = seuils_m,
+             linetype = "dotted", colour = "grey60") +
+  geom_text(data = etages, aes(x = xlim[2], y = y, label = label),
+            hjust = 1, colour = "grey35", size = 3.5, inherit.aes = FALSE) +
+  
+  
+  coord_cartesian(xlim = xlim, ylim = c(10, max(c(res$Q2_Emberger,
+                                                  seuils_Q2)))) +
+  labs(x = "m : température du mois le plus froid (\u00b0C)",
+       y = expression(Q[2])) +
+  theme_minimal()
+```
+
+La figure [-@fig-EmbergerDisp168] fournit l'évolution du classement Emberger pour le dispositif n°168. Elle permet de constater que l'année la plus aride a été 2005 puis 2022 avant 2003. De même la figure [-@fig-EmbergerDisp5] fournit l'évolution du classement Emberger cette fois-ci pour le dispositif n°5. Elle permet de constater que l'année la plus aride a été 2003.
+
+```{r}
+#| label: fig-EmbergerDisp168
+#| fig-cap: "Classification Emberger de tous les dispositifs AFI pour l'année 2018."
+#| fig-height: 4 
+
+Choix = 168
+tab <- MeteoMois |> 
+  mutate(Année = as.integer(Année)) |> 
+  filter(Num == Choix) |>
+  rename(station = Année,
+         P = Pluie,
+         mois = Mois)
+
+res <- emberger_multi(tab)
+xlim <- range(c(res$m_degC, seuils_m)) + c(-2, 1)
+
+ggplot(res, aes(x = m_degC, y = Q2_Emberger)) +
+  geom_point(size = 2, colour = "#1f5fa8") +
+  geom_text_repel(aes(label = station), size = 4) +
+  geom_hline(yintercept = seuils_Q2, linetype = "dashed", colour = "grey50") +
+  geom_vline(xintercept = seuils_m,
+             linetype = "dotted", colour = "grey60") +
+  geom_text(data = etages, aes(x = xlim[2], y = y, label = label),
+            hjust = 1, colour = "grey35", size = 3.5, inherit.aes = FALSE) +
+  coord_cartesian(xlim = xlim, ylim = c(10, max(c(res$Q2_Emberger,
+                                                  seuils_Q2)))) +
+  labs(title = paste0("Climagramme d'Emberger - Dispositif n° ",Choix),
+       x = "m : température du mois le plus froid (\u00b0C)",
+       y = expression(Q[2])) +
+  theme_minimal()
+```
+
+```{r}
+#| label: fig-EmbergerDisp5
+#| fig-cap: "Classification Emberger de tous les dispositifs AFI pour l'année 2018."
+#| fig-height: 4 
+
+Choix = 5
+tab <- MeteoMois |> 
+  mutate(Année = as.integer(Année)) |> 
+  filter(Num == Choix) |>
+  rename(station = Année,
+         P = Pluie,
+         mois = Mois)
+
+res <- emberger_multi(tab)
+xlim <- range(c(res$m_degC, seuils_m)) + c(-2, 1)
+
+ggplot(res, aes(x = m_degC, y = Q2_Emberger)) +
+  geom_point(size = 2, colour = "#1f5fa8") +
+  geom_text_repel(aes(label = station), size = 4) +
+  geom_hline(yintercept = seuils_Q2, linetype = "dashed", colour = "grey50") +
+  geom_vline(xintercept = seuils_m,
+             linetype = "dotted", colour = "grey60") +
+  geom_text(data = etages, aes(x = xlim[2], y = y, label = label),
+            hjust = 1, colour = "grey35", size = 3.5, inherit.aes = FALSE) +
+  coord_cartesian(xlim = xlim, ylim = c(10, max(c(res$Q2_Emberger,
+                                                  seuils_Q2)))) +
+  labs(title = paste0("Climagramme d'Emberger - Dispositif n° ",Choix),
+       x = "m : température du mois le plus froid (\u00b0C)",
+       y = expression(Q[2])) +
+  theme_minimal()
+```
+
+### Autres indices d'aridité
+
+#### de Martonne
+
+L'indice de de Martonne a été conçu pour mesurer le niveau d'aridité de l'année. Il ne dit rien de la répartition des pluies dans l'année.\
+Indice annuel : I = P / (T + 10), avec P les précipitations annuelles (mm) et T la température moyenne annuelle (°C).
+
+Il peut aussi avec sa variante mensuelle détecter les mois secs.\
+Indice mensuel : i = 12 p / (t + 10)
+
+```{r}
+#| label: fig-deMartonne
+#| fig-cap: "Indice de Martonne pour 3 dispositifs de la région PACA (159, 160, 161), le dispositif n°5 sert de référence."
+#| fig-height: 3.5 
+
+tab <- MeteoMois |> 
+  mutate(Année = as.integer(Année)) |> 
+  mutate(Tmoy = (Tmax + Tmin)/2) |> 
+  mutate(periode = cut(Année,
+                       breaks=c(1993,1998,2003,2008,2013,2018,2023),
+                       include.lowest = TRUE,
+                       right = FALSE)) |> 
+  group_by(Num, Année, periode) |> 
+  summarise(P = sum(Pluie),
+            T = mean(Tmoy)) |> 
+  mutate(IdM = P / (T + 10)) |> 
+  group_by(Num, periode) |>
+  summarise(IdM = mean(IdM)) |> 
+  filter(Num %in% c(5, 158:160))
+  
+ ggplot(tab, aes(x=periode, y=IdM, color=factor(Num), group=Num)) +
+   geom_point(size=2) + geom_line() +
+   theme_bw() +
+   labs(y="Indice de Martone", x="Période", color="NumDisp") +
+   theme(axis.text.x = element_text(angle = 90, vjust = 0.5, hjust=1))
+
+
+```
+
+#### Gaussen
+
+Un mois est sec si P ≤ 2T (P en mm, T en °C). Le diagramme ombrothermique trace P et T sur deux axes, avec une échelle P = 2T. La période sèche apparaît là où la courbe des pluies passe sous celle des températures (voir paragraphe [-@sec-DiagOmbro]).\
+Le seuil 2T reste une convention.
+
+#### L’indice xérothermique de Bagnouls et Gaussen
+
+L'indice xérothermique compte le nombre de jours biologiquement secs. Il se calcule uniquement pour les mois secs au sens de Gaussen (P $≤$ 2T), puis on additionne les résultats sur l'année. Pour chaque mois sec, l'indice est corrigé par l'humidité de l'air, le brouillard et la rosée selon la formule :
+
+Nb_jour_mois = \[ J − ( Pr + (B + R) / 2 ) \] × k
+
+avec J : nombre de jours du mois ; Pr : nombre de jours de pluie supérieure à un seuil (souvent 0,1 ou 1 mm) ; B : nombre de jours de brouillard ; R : nombre de jours de rosée ; k : coefficient qui dépend de l’humidité relative moyenne du mois.
+
+Les stations Météo-France ont des séries complètes de brouillard et de rosée.
+
+### Méso-climats
+
+L'exposition, le confinement, la présence de retenues ou de cours d'eau viennent modifier le macro-climat. Les modèles numériques de terrain permettent de calculer l'énergie lumineuse directe et/ou diffuse reçue en tout point en l'absence de végétation. Ils permettent de distinguer les oppositions de versant, les confinements, les concavités ou convexités.
+
+### Micro-Climats
+
+Ils permettent de tamponner le résultat des deux échelles précédentes, macro et mésoclimat. Le traitement à couvert continu par définition évite au maximum de modifier le rôle micro-climatique de tous les peuplements. Ce rôle peut être quantifié à l'aide de capteurs qui ne seront installés que dans le contexte d'une étude ou dans un but pédagique.
+
+## Données disponibles
+
+Le package **ForestClimR** a été créé pour faciliter le suivi d'indicateurs climatiques. Il contient des fonctions permettant d'importer des données sur des serveurs internationaux, en accord avec les besoins de l'AFI. Ces données sont issues de deux principaux serveurs, WorldClim 2\footnote{https://www.worldclim.org/data/worldclim21.html} et Chelsa\footnote{<https://www.chelsa-climate.org>}.
+
+Ce package permet de résumer ces données, de les représenter, de tester l'intérêt des différentes échelles, journalières versus mensuelles ou bien annuelles. Il peut être utilisé pour caractériser le contexte climatique d'un territoire. Il s'appuie sur des packages existants mais aussi sur des fonctions crées.
+
+### Package easyclimate
+
+Ce package facilite l'accès pour l'Europe à des données climatiques journalières - précipitations, températures minimales et maximales - à haute résolution (1 km), à partir de la base de données climatique hébergée à l'Université des ressources naturelles et des sciences de la vie de Vienne, en Autriche (BOKU). \footnote{[Institute of Silviculture, University of Natural Resources and Life Sciences, Vienna, Austria](https://boku.ac.at/en/oekb/wald).}
+
+Pour de grandes zones, il est recommandé de télécharger directement les rasters depuis le serveur FTP de l'université (ftp://palantir.boku.ac.at/Public/ClimateData/).
+
+Les données sont actuellement disponibles pour la période 1950 à 2024. Elles sont mises à jour annuellement.
+
+Les fonctions du nouveau package **ForestClimR,** ***ExtractClimateMonthly*** et ***ExtractClimateDaily*** utilisent respectivement les fonctions ***get_monthly_climate*** et ***get_daily_climate*** du package easyclimate.
+
+Le script ci-après est un exemple d'extraction de données mensuelles.
+
+```{r, echo=TRUE, eval=F}
+res <- ExtractClimateMonthly(perim, "2002-01-01", "2022-12-31")
+```
+
+A titre d'exemple la fonction ExtractClimateMonthly est présentée ci-après.
+
+\newpage
+
+```{r ,echo=T, eval=F}
+ExtractClimateMonthly <- function(shp, début, fin) {
+  zone <- shp |>
+    st_transform(2154) |>
+    st_buffer(dist = 1000) |>
+    st_transform(4326)
+  
+  ex <- get_monthly_climate(coords = st_as_sfc(st_bbox(zone)),
+                            climatic_var = c("Tmin","Tmax","Prcp"),
+                            period = c(paste(début, fin, sep=":")),
+                            output = "df")
+  
+  tab <- ex |>
+    mutate(Année = str_sub(date, start = 1, end = 4)) |>
+    mutate(Mois = str_sub(date, start = 6, end = 7)) |>
+    group_by(Année, Mois) |>
+    summarise(Pluie = mean(Prcp),
+              Tmax = mean(Tmax),
+              Tmin = mean(Tmin))
+  
+  return(tab)
+}
+```
+
+### Package geodata
+
+Ce package permet de télécharger des données climatiques du serveur WorldClim version 2.1 au niveau de la planète ou bien par pays. Les données fournies sont des moyennes mensuelles sur la période 1970–2000. Les variables disponibles sont les suivantes :
+
+|        |                                   |                  |
+|:-------|:----------------------------------|-----------------:|
+| `tmin` | minimum temperature               |               °C |
+| `tmax` | maximum temperature               |               °C |
+| `tavg` | average temperature               |               °C |
+| `prec` | total precipitation               |               mm |
+| `srad` | incident solar radiation          | kJ m^-2^ day^-1^ |
+| `wind` | wind speed (2 m above the ground) |          m s^-1^ |
+| `vapr` | vapor pressure                    |              kPa |
+
+Ce pakage peut-être utilisé pour obtenir une carte de la classification de Köppen-Geiger à l'échelle de la france, à l'aide du script suivant.
+
+```{r, echo=T, eval=F}
+france <- st_read('/Users/maxm5/pCloudSync/Packages/ForestFire/Temp/france.gpkg', quiet = TRUE) |> 
+  st_transform(4326)
+
+tm <- geodata::worldclim_country("france", var="tavg", res=10, path=tempdir()) |> 
+  crop(france) |> mask(france)
+pr <- geodata::worldclim_country("france", var="prec", res=10, path = tempdir()) |> 
+  crop(france) |> mask(france)
+kg <- koppen_raster(tm, pr)
+
+p1 <- ggplot() +
+  geom_spatraster(data=kg) +
+  theme_void()
+```
+
+\begin{figure}[h]
+\begin{center}
+   \includegraphics[width=12cm]{Images/KG.pdf}
+   \caption{Classification climatique de Köppen-Geiger à partir de moyennes mensuelles sur la période 1970–2000}
+   \label{KG}
+\end{center}
+\end{figure}
+
+La carte obtenue (voir figure \ref{KG}) n'est pas aussi détaillée que celle proposée figure \ref{TypoClimat}. Elle ne tient pas compte du réchauffement des 25 dernières années. Ainsi certaines zones du sud-ouest de la France y restent dans le type "Cfb". Ce défaut peut-être une qualité dans la mesure où en calculant la classification de Köppen-Geiger année par année, la série de cartes obtenues mettra l'accent sur les portions de notre territoire qui évolue le plus.
+
+Le package geodata peut-être utilisé pour fiare des projections dans le futur.
+
+```{r echo=T, eval=F}
+tn <- geodata::cmip6_world("CNRM-CM6-1", "245", "2041-2060", "tmin", res = 10, path = tempdir()) |> 
+  crop(france) |> mask(france)
+tx <- geodata::cmip6_world("CNRM-CM6-1", "245", "2041-2060", "tmax", res = 10, path = tempdir()) |> 
+  crop(france) |> mask(france)
+pr <- geodata::cmip6_world("CNRM-CM6-1", "245", "2041-2060", "prec", res = 10, path = tempdir()) |> 
+  crop(france) |> mask(france)
+
+kg_2050 <- koppen_raster((tn + tx) / 2, pr)
+
+p2 <- ggplot() +
+  geom_spatraster(data=kg_2050) +
+  theme_void()
+
+p1 + p2
+```
+
+\begin{figure}[h]
+\begin{center}
+   \includegraphics[width=16cm]{Images/KG2050.png}
+   \caption{Classification climatique de Köppen-Geiger à gauche sur la période 1970–2000 et à droite en 2050.}
+   \label{KG2050}
+\end{center}
+\end{figure}
+
+\newpage
+
+### Serveur CHELSA
+
+Il présente l'avantage de fournir, pour le passé, des données journalières.\
+Il existe des packages sous R qui sont censés faciliter l'extraction des données CHELSA. A l'usage il a été jugé préférable de construire, avec l'aide de l'IA CLAUDE, des fonctions spécifiques.
+
+#### getDailyVentCHELSA
+
+La fonction ***getDailyVentCHELSA*** permet de récupérer la vitesse du vent à 10 m de hauteur entre une date de départ et une de fin. Les données extraites sont fournies en m/s puis converties en km/h.
+
+Le script ci-après fournit un exemple de fonction d'extraction de données CHELSA.
+
+Dans CHELSA les fichiers sont enregistrés au format COG (Cloud Optimized GeoTIFF). Cela permet d'extraire uniquement une zone d'intérêt transmise par le paramètre shp. Le préfixe /vsicurl/ dans l'adresse url est nécessaire afin de bénéficier de cette possibilité. Le système de projection de shp doit être exprimé en WGS84 (code EPSG = 4326).
+
+\newpage
+
+```{r ,echo=T, eval=F}
+getDailyVentCHELSA <- function(début,fin,shp) {
+  # Génère toutes les dates de la période voulue
+  dates <- seq(as.Date(début), as.Date(fin), by = "day")
+
+  # Construit les URLs vsicurl correspondantes
+  base_url <- "/vsicurl/https://os.unil.cloud.switch.ch/chelsa02/chelsa/global/daily/sfcWind"
+
+  build_url <- function(d) {
+    yyyy <- format(d, "%Y")
+    mm   <- format(d, "%m")
+    dd   <- format(d, "%d")
+    file.path(base_url, yyyy,
+              paste0("CHELSA_sfcWind","_",
+                     dd, "_", mm, "_", yyyy, "_V.2.1.tif"))
+  }
+
+  urls <- vapply(dates, build_url, character(1))
+  out = "sfcWind_data"
+
+  dir.create(out, showWarnings = FALSE)
+
+  for (i in seq_along(urls)) {
+    dest <- file.path(out, basename(urls[i]))
+    if (file.exists(dest)) next
+
+    tryCatch({
+      r <- rast(urls[i]) |>
+        crop(shp) |>
+        mask(shp)
+
+      r <- r * 3.6
+
+      writeRaster(r, dest, overwrite = TRUE)
+    }, error = function(e) message("Échec pour ", dates[i]))
+
+    print(paste("Traitement du n°", dates[i], sep = ""))
+  }
+}
+```
+
+#### getDailyTempCHELSA
+
+La fonction ***getDailyTempCHELSA*** est similaire à ***getDailyVentCHELSA.*** Elle permet de récupérer la température minimale (*tasmin*) ou maximale (*tasmax*) par le biais du paramètre var. L'exemple ci-dessous extrait les températures journalières maximales entre le premier et le deux janvier 1993 sur l'ensemble du territoire métropolitain.
+
+```{r, echo=TRUE, eval=F}
+getDailyTempCHELSA("1993-01-01","1993-01-02","tasmax",france)
+```
+
+Toutes les données CHELSA ont été stockées sur le serveur de l'AFI.
+
+## Valorisations
+
+### Diagrammes ombrothermiques {#sec-DiagOmbro}
+
+Les données récupérées à l'aide du package easyclimate ont été utilisées pour construire des diagrammes ombrothermiques pour l'ensemble des dispositifs AFI. Le réseau AFI ayant démarré en 1993 tous les dispositifs sont caractérisés par des données mensuelles de précipitation et de températures entre 1993 et 2022, et cela quelle que soit son année d'installation. Ces données sont ensuite moyennées sur des périodes de 5 ans identiques pour tous les dispositifs.
+
+\begin{figure}[H]
+   \includegraphics[width=16cm]{Images/5-GraphOmbro.pdf}
+   \caption{Graphique ombrothermique par période de 5 ans pour le dispositif n°5 - Gergy}
+   \label{fig-OmbroGergy}
+\end{figure}
+
+La figure \ref{fig-OmbroGergy} montre que les précipitations ont du mal à compenser les hausses de température en particulier sur la période 2018 à 2022.
+
+C'est encore plus vrai pour le dispositif n°52 dans la région Centre-Val de Loire où la courbe des températures est toujours nettement inférieure à celle des précipitations sauf pour la dernière période 2018-2022.
+
+\begin{figure}[H]
+   \includegraphics[width=16cm]{Images/52-GraphOmbro.pdf}
+   \caption{Graphique ombrothermique par période de 5 ans pour le dispositif n°52 - Thizay}
+   \label{fig-OmbroThizay}
+\end{figure}
+
+C'est sans doute moins grave pour le dispositif n°159 où les espèces ont été habituées à des déficits hybrides estivaux élevés.
+
+\begin{figure}[H]
+   \includegraphics[width=16cm]{Images/159-GraphOmbro.pdf}
+   \caption{Graphique ombrothermique par période de 5 ans pour le dispositif n°159 - Gardanne}
+   \label{fig-OmbroGardanne}
+\end{figure}
+
+### Apport des variables journalières
+
+Il va être mesuré par le biais de deux exemples, celui du risque scolyte et celui du comportement du hêtre.
+
+#### Risque scolyte
+
+Le typographe de l'épicéa (Ips typographus) est un scolyte dont la dynamique de reproduction est bien connue. Une nouvelle génération apparaît lorsque des seuils thermiques précis sont atteints :
+
+- Seuil de température : en dessous d'environ 8°C le développement des larves est stoppé.
+
+- Somme de températures (degrés-jours) : l'apparition d'une nouvelle génération nécessite que la somme des degrés-jours au-dessus du seuil de 8°C dépasse 550 à 600°C.
+
+- Le vol de dispersion est déclenché quand la température de l'air atteint 16-18°C, avec un optimum d'activité de vol entre 20 et 30°C par temps ensoleillé et sec.
+
+- Un seul jour chaud isolé ne suffit pas à garantir un nouveau vol de dispersion. La littérature indique 2 à 3 jours au dessus du seuil de dispersion.
+
+Ces connaissances ne peuvent être valorisées que par des données journalières. Elles ont été utilisées pour calculer le nombre théorique de génération de scolytes depuis 1993 et à l’échelle de la France métropolitaine.
+
+\newpage
+
+A titre d'exemple, la figure \ref{fig-NbScolyte} représente le nombre de génération de scolyte sur la période 2018-2021. Elle a été calculée en utilisant la fonction Solyte_gen qui elle-même fait appel à la fonction Scolyte_base écrite en utilisant les fonctions de base de R\footnote{Le package ForestClimR contient également une fonction Scolyte écrite en respectant la syntaxe dplyr plus moderne mais qui se révèle beaucoup plus lente.}.
+
+\begin{figure}[H]
+   \includegraphics[width=19cm]{Images/CarteGenScolyte.pdf}
+   \caption{Nombre théorique de génération de scolytes}
+   \label{fig-NbScolyte}
+\end{figure}
+
+La figure \ref{fig-NbScolyte} est en accord avec le fait que l'année 2018 est celle où le nombre constaté de génération de scolyte a été le plus élevé pour les régions Grand-Est et Bourgogne-Franche-Comté avec pratiquement la moitié qui pessières qui ont subi trois générations de scolytes.
+
+#### Comportement du hêtre
+
+### Analyse du risque vent.
+
+### Corrélations bilan hydrique et accroissement sur le diamètre.
+
+voir Juliette
+
+## Bibliographie
+
+::: {#refs}
+:::

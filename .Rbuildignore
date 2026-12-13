@@ -1,2 +1,6 @@
 ^.*\.Rproj$
 ^\.Rproj\.user$
+^pr_data$
+^Scripts$
+^Doc$
+^\.Rapp\.history$
